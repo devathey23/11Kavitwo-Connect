@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Calendar, Users, Zap, Timer, Sparkles, LayoutGrid, UsersRound, Menu, UserCheck } from 'lucide-react';
 import { HeroSection } from './components/HeroSection';
 import { InfoCard } from './components/InfoCard';
@@ -9,12 +9,51 @@ import { SubstituteTab } from './components/SubstituteTab';
 import { PicketTab } from './components/PicketTab';
 import { LogModal } from './components/LogModal';
 import { Sidebar } from './components/Sidebar';
+import { PJOKInfoCard } from './components/PJOKInfoCard';
 import { TabType } from './types';
 
 function App() {
   const [activeTab, setActiveTab] = useState<TabType>('jadwal');
   const [isLogOpen, setIsLogOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isFirstLoad, setIsFirstLoad] = useState(true);
+  const [hasNewUpdate, setHasNewUpdate] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  const handleTabChange = (newTab: TabType) => {
+    setActiveTab(newTab);
+    if (isFirstLoad) {
+      setIsFirstLoad(false);
+    }
+  };
+
+  const handleLogOpen = () => {
+    setIsLogOpen(true);
+    localStorage.setItem('lastSeenVersion', 'v2.1');
+    setHasNewUpdate(false);
+  };
+
+  useEffect(() => {
+    const lastSeenVersion = localStorage.getItem('lastSeenVersion');
+    const currentVersion = 'v2.1';
+    if (lastSeenVersion !== currentVersion) {
+      setHasNewUpdate(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isFirstLoad && activeTab === 'jadwal') {
+      return;
+    }
+
+    if (contentRef.current) {
+      const header = contentRef.current.querySelector('h2');
+      if (header) {
+        const headerPosition = header.getBoundingClientRect().top + window.pageYOffset;
+        window.scrollTo({ top: headerPosition, behavior: 'instant' });
+      }
+    }
+  }, [activeTab, isFirstLoad]);
 
   // Menu Configuration
   const tabs = [
@@ -43,17 +82,20 @@ function App() {
            <div className="flex items-center gap-3">
              <button
                onClick={() => setIsSidebarOpen(true)}
-               className="bg-white/5 hover:bg-white/10 text-slate-300 p-2 rounded-full transition-all border border-white/5"
+               className="bg-white/5 hover:bg-white/10 text-slate-300 p-2 rounded-full transition-all duration-fast ease-smooth border border-white/5 active:scale-95"
              >
                <Menu size={18} />
              </button>
              <div className="text-white font-heading font-semibold tracking-wide text-sm">XI DKV 2</div>
            </div>
            <button
-             onClick={() => setIsLogOpen(true)}
-             className="bg-white/5 hover:bg-white/10 text-slate-300 p-2 rounded-full transition-all border border-white/5"
+             onClick={handleLogOpen}
+             className={`relative bg-white/5 hover:bg-white/10 text-slate-300 p-2 rounded-full transition-all duration-fast ease-smooth border border-white/5 active:scale-95 ${hasNewUpdate ? 'animate-pulse' : ''}`}
            >
-             <Sparkles size={18} />
+             {hasNewUpdate && (
+               <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-cyan-400 rounded-full shadow-[0_0_12px_rgba(34,211,238,0.8)] animate-pulse"></span>
+             )}
+             <Sparkles size={18} className={hasNewUpdate ? 'text-cyan-400' : ''} />
            </button>
         </div>
 
@@ -66,8 +108,8 @@ function App() {
         </div>
 
         {/* Content Area */}
-        <div className="flex-1" key={activeTab}>
-          {activeTab === 'jadwal' && <ScheduleTab onNavigateToTeacher={() => setActiveTab('guru')} />}
+        <div className="flex-1" key={activeTab} ref={contentRef}>
+          {activeTab === 'jadwal' && <ScheduleTab onNavigateToTeacher={() => handleTabChange('guru')} />}
           {activeTab === 'piketKelas' && <StudentPicketTab />}
           {activeTab === 'guru' && <TeacherTab />}
           {activeTab === 'pengganti' && <SubstituteTab />}
@@ -93,18 +135,18 @@ function App() {
               return (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id as TabType)}
+                  onClick={() => handleTabChange(tab.id as TabType)}
                   className={`
-                    relative flex flex-col items-center justify-center w-full py-2 rounded-xl transition-all duration-300
+                    relative flex flex-col items-center justify-center w-full py-2 rounded-xl transition-all duration-normal ease-smooth active:scale-95
                     ${isActive ? 'text-white' : 'text-slate-500 hover:text-slate-300'}
                   `}
                 >
                   {/* Glow Effect behind active icon */}
                   {isActive && (
-                    <div className="absolute inset-0 bg-primary/20 blur-md rounded-xl"></div>
+                    <div className="absolute inset-0 bg-primary/20 blur-md rounded-xl transition-opacity duration-fast"></div>
                   )}
 
-                  <div className={`relative z-10 transition-transform duration-300 ${isActive ? '-translate-y-1' : ''}`}>
+                  <div className={`relative z-10 transition-transform duration-normal ease-smooth ${isActive ? '-translate-y-1' : ''}`}>
                     {tab.icon}
                   </div>
 
@@ -121,8 +163,9 @@ function App() {
 
       </div>
 
-      <LogModal isOpen={isLogOpen} onClose={() => setIsLogOpen(false)} />
+      <LogModal isOpen={isLogOpen} onClose={() => setIsLogOpen(false)} hasNewUpdate={hasNewUpdate} />
       <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      <PJOKInfoCard />
     </div>
   );
 }
